@@ -376,7 +376,6 @@
     const sorted = [...closingRecords].sort((a,b) => b.date.localeCompare(a.date));
     const last = sorted[0];
     if (last.date === todayStr()) {
-      // If today already saved, look at the day before
       if (sorted.length > 1) document.getElementById('openingCash').value = sorted[1].closingCash.toFixed(2);
       else document.getElementById('openingCash').value = '0.00';
     } else {
@@ -440,27 +439,31 @@
     showToast('Payment saved.');
   }
 
-  // ---------- Delete Sale/Payment with undo ----------
+  // ---------- Delete Sale/Payment (now with admin password) ----------
   document.addEventListener('click', function(e) {
     if (e.target.classList.contains('delete-sale')) {
       const id = parseInt(e.target.dataset.id);
-      const idx = allSales.findIndex(s => s.id === id);
-      if (idx > -1) {
-        const removed = allSales.splice(idx, 1)[0];
-        saveAll();
-        renderSales();
-        showToast('Sale deleted.', () => { allSales.push(removed); saveAll(); renderSales(); });
-      }
+      requireAdmin(() => {
+        const idx = allSales.findIndex(s => s.id === id);
+        if (idx > -1) {
+          const removed = allSales.splice(idx, 1)[0];
+          saveAll();
+          renderSales();
+          showToast('Sale deleted.', () => { allSales.push(removed); saveAll(); renderSales(); });
+        }
+      });
     }
     if (e.target.classList.contains('delete-payment')) {
       const id = parseInt(e.target.dataset.id);
-      const idx = allPayments.findIndex(p => p.id === id);
-      if (idx > -1) {
-        const removed = allPayments.splice(idx, 1)[0];
-        saveAll();
-        renderPayments();
-        showToast('Payment deleted.', () => { allPayments.push(removed); saveAll(); renderPayments(); });
-      }
+      requireAdmin(() => {
+        const idx = allPayments.findIndex(p => p.id === id);
+        if (idx > -1) {
+          const removed = allPayments.splice(idx, 1)[0];
+          saveAll();
+          renderPayments();
+          showToast('Payment deleted.', () => { allPayments.push(removed); saveAll(); renderPayments(); });
+        }
+      });
     }
   });
 
@@ -491,7 +494,6 @@
     const actual = parseFloat(document.getElementById('actualCash').value) || 0;
     const totalExp = payments + otherExp;
 
-    // Check if today already has adjustments
     let adjSum = 0;
     const existing = closingRecords.find(r => r.date === todayStr());
     if (existing) adjSum = (existing.adjustments || []).reduce((s,a) => s + a.amount, 0);
@@ -549,7 +551,6 @@
       closingCash: closing
     });
     saveAll();
-    // UI reset
     document.getElementById('saveCloseBtn').classList.add('hidden');
     document.getElementById('calculateCloseBtn').classList.remove('hidden');
     document.getElementById('closeResult').classList.add('hidden');
@@ -577,7 +578,7 @@
       totalAdded += r.addedCash;
       const adjSum = (r.adjustments || []).reduce((s,a) => s + a.amount, 0);
       totalAdj += adjSum;
-      sumClosing += r.closingCash + adjSum; // adjusted closing
+      sumClosing += r.closingCash + adjSum;
     });
     const totalExp = totalPay + totalOther;
     const net = totalSales - totalExp + totalAdded + totalAdj;
@@ -617,7 +618,6 @@
   function enableEditMode(date) {
     const record = closingRecords.find(r => r.date === date);
     if (!record) return;
-    // Build a simple form in the dayDetail area
     const detailDiv = document.getElementById('dayDetail');
     detailDiv.classList.remove('hidden');
     let adjHtml = '<h4>Adjustments</h4><ul>';
@@ -664,12 +664,11 @@
       saveAll();
       showToast('Record updated.');
       document.getElementById('dayDetail').classList.add('hidden');
-      document.getElementById('viewHistoryBtn').click(); // refresh
+      document.getElementById('viewHistoryBtn').click();
     });
     document.getElementById('cancelEditBtn').addEventListener('click', () => {
       document.getElementById('dayDetail').classList.add('hidden');
     });
-    // Also listen for adjustment deletions inside the detail view
     detailDiv.addEventListener('click', function(e) {
       if (e.target.classList.contains('delete-adj-btn')) {
         const idx = parseInt(e.target.dataset.idx);
@@ -678,7 +677,6 @@
           record.adjustments.splice(idx, 1);
           record.closingCash = record.openingCash + record.sales - record.paymentsToCompanies - record.otherExpenses + record.addedCash + record.adjustments.reduce((s,a)=>s+a.amount,0);
           saveAll();
-          // Refresh the detail panel
           enableEditMode(e.target.dataset.date);
           document.getElementById('viewHistoryBtn').click();
         }
@@ -688,7 +686,6 @@
 
   // ---------- Event delegation for archive actions ----------
   document.addEventListener('click', function(e) {
-    // Adjustment button: require admin
     if (e.target.classList.contains('adjustment-btn')) {
       const date = e.target.dataset.date;
       requireAdmin(() => {
@@ -706,14 +703,12 @@
         document.getElementById('viewHistoryBtn').click();
       });
     }
-    // Edit day button: require admin, then open edit mode
     if (e.target.classList.contains('edit-day-btn')) {
       const date = e.target.dataset.date;
       requireAdmin(() => {
         enableEditMode(date);
       });
     }
-    // Delete day button: require admin
     if (e.target.classList.contains('delete-day-btn')) {
       const date = e.target.dataset.date;
       requireAdmin(() => {
