@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pharmacy POS & Daily Cash</title>
+<style>
+  :root {
+    --bg: #f4f9f4;
+    --card-bg: #ffffff;
+    --primary: #2e7d32;
+    --primary-hover: #1b5e20;
+    --danger: #c62828;
+    --warning: #f9a825;
+    --text: #333;
+    --text-light: #666;
+    --shadow: 0 2px 8px rgba(0,0,0,0.1);
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 20px;
+    min-height: 100vh;
+  }
+  .header {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 20px;
+  }
+  .header .logo { font-size: 2rem; }
+  .header h1 { font-size: 1.5rem; }
+  .settings-btn { margin-left: auto; background: none; border: none; font-size: 1.5rem; cursor: pointer; }
+  .dashboard {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  @media (max-width: 768px) {
+    .dashboard { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+  }
+  .card h2 {
+    font-size: 1.2rem;
+    margin-bottom: 15px;
+    color: var(--primary);
+    border-bottom: 2px solid var(--bg);
+    padding-bottom: 8px;
+  }
+  .input-group {
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .input-row {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  }
+  label { font-weight: 500; font-size: 0.9rem; color: var(--text-light); }
+  input, select {
+    padding: 10px 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 1rem;
+    width: 100%;
+    max-width: 200px;
+  }
+  .btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-danger { background: var(--danger); color: white; }
+  .btn-sm { padding: 6px 12px; font-size: 0.85rem; }
+  .change-display {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--primary);
+    margin: 10px 0;
+  }
+  .badge {
+    display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: 600;
+  }
+  .badge-success { background: #c8e6c9; color: #2e7d32; }
+  .badge-warning { background: #fff9c4; color: #f57f17; }
+  .badge-danger { background: #ffcdd2; color: #c62828; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
+  th, td { padding: 8px 4px; border-bottom: 1px solid #eee; text-align: left; }
+  .summary-box { background: #e8f5e9; padding: 12px; border-radius: 8px; margin-bottom: 10px; }
+  .flex-between { display: flex; justify-content: space-between; align-items: center; }
+  .hidden { display: none !important; }
+  .mt-10 { margin-top: 10px; }
+  .mt-20 { margin-top: 20px; }
+  .collapsible-header { cursor: pointer; user-select: none; padding: 10px 0; }
+  .collapsible-header:hover { color: var(--primary); }
+  .toast {
+    position: fixed; bottom: 20px; right: 20px;
+    background: #323232; color: white; padding: 12px 20px;
+    border-radius: 8px; opacity: 0.95; z-index: 999;
+  }
+  .modal {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000;
+  }
+  .modal-content {
+    background: white; padding: 20px; border-radius: var(--radius); max-width: 400px; width: 90%;
+  }
+  .lock-icon { margin-left: 5px; font-size: 0.8rem; color: var(--warning); }
+  @media print {
+    body { background: white; }
+    .card { box-shadow: none; }
+    button, .settings-btn, .collapsible-header { display: none !important; }
+    .dashboard { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <span class="logo">&#9878;</span>
+  <h1>Pharmacy POS & Cash</h1>
+  <button class="settings-btn" id="settingsOpen" title="Settings">⚙️</button>
+</div>
+
+<div class="dashboard">
+  <!-- LEFT COLUMN: POS & Sales -->
+  <div>
+    <div class="card" id="posCard">
+      <h2>💊 Customer Sale</h2>
+      <div class="input-group">
+        <div class="input-row">
+          <label>Total Amount</label>
+          <input type="number" step="0.01" id="saleTotal" placeholder="0.00">
+        </div>
+        <div class="input-row">
+          <label>Customer Paid</label>
+          <input type="number" step="0.01" id="salePaid" placeholder="0.00">
+        </div>
+        <div class="change-display" id="changeDisplay">Change: <span id="changeAmount">0.00</span></div>
+      </div>
+      <div class="flex-between mt-10">
+        <button class="btn btn-primary" id="saveSaleBtn">Save Sale</button>
+        <button class="btn btn-sm" id="newSaleBtn">New Sale</button>
+      </div>
+    </div>
+
+    <div class="card mt-20">
+      <div class="collapsible-header" data-target="salesListContent">
+        <h2>📋 Today's Sales <span id="salesCount" style="font-size:0.9rem; color:var(--text-light);">(0)</span></h2>
+      </div>
+      <div id="salesListContent">
+        <table id="salesTable">
+          <thead><tr><th>Time</th><th>Total</th><th>Paid</th><th>Change</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="summary-box mt-10">
+          <strong>Total Sales: </strong><span id="totalSalesAmount">0.00</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT COLUMN: Payments & Daily Close -->
+  <div>
+    <div class="card">
+      <div class="collapsible-header" data-target="paymentContent">
+        <h2>🏢 Payment to Company</h2>
+      </div>
+      <div id="paymentContent">
+        <div class="input-group">
+          <input type="text" id="companyName" placeholder="Company name (optional)">
+          <input type="number" step="0.01" id="paymentAmount" placeholder="Amount">
+        </div>
+        <button class="btn btn-primary mt-10" id="savePaymentBtn">Save Payment</button>
+      </div>
+    </div>
+
+    <div class="card mt-20">
+      <div class="collapsible-header" data-target="paymentListContent">
+        <h2>📋 Today's Payments <span id="paymentsCount" style="font-size:0.9rem; color:var(--text-light);">(0)</span></h2>
+      </div>
+      <div id="paymentListContent">
+        <table id="paymentsTable">
+          <thead><tr><th>Time</th><th>Company</th><th>Amount</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="summary-box mt-10">
+          <strong>Total Payments: </strong><span id="totalPaymentsAmount">0.00</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mt-20" id="dailyCloseCard">
+      <h2>🔐 Close Day</h2>
+      <div class="input-group">
+        <div class="input-row"><label>Leftover from yesterday</label><input type="number" step="0.01" id="openingCash" readonly></div>
+        <div class="input-row"><label>Today's Sales</label><input type="number" step="0.01" id="closeSales" readonly></div>
+        <div class="input-row"><label>Other Expenses</label><input type="number" step="0.01" id="otherExpenses" placeholder="0.00"></div>
+        <div class="input-row"><label>Cash added from bank</label><input type="number" step="0.01" id="addedCash" placeholder="0.00"></div>
+        <div class="input-row"><label>Actual cash counted</label><input type="number" step="0.01" id="actualCash" placeholder="0.00"></div>
+      </div>
+      <div class="mt-10">
+        <button class="btn btn-primary" id="calculateCloseBtn">Calculate & Show</button>
+        <button class="btn btn-primary hidden" id="saveCloseBtn">Lock & Save Day</button>
+      </div>
+      <div id="closeResult" class="mt-10 hidden">
+        <div class="flex-between"><span>Closing Cash:</span><strong id="closingCashValue">0.00</strong></div>
+        <div class="flex-between"><span>Variance:</span><span id="varianceValue">0.00</span> <span id="varianceBadge" class="badge"></span></div>
+        <div class="flex-between"><span>Gross Profit:</span><span id="grossProfitValue">0.00</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HISTORY / MONTHLY ARCHIVE CARD -->
+<div class="card mt-20" style="max-width:1200px; margin-left:auto; margin-right:auto;">
+  <div class="collapsible-header" data-target="historyContent">
+    <h2>📅 Monthly Archive <span id="monthlyProfit" style="font-size:0.9rem; margin-left:10px;"></span></h2>
+  </div>
+  <div id="historyContent" class="mt-10">
+    <div class="input-row">
+      <select id="historyMonth">
+        <option value="1">January</option><option value="2">February</option><option value="3">March</option>
+        <option value="4">April</option><option value="5">May</option><option value="6">June</option>
+        <option value="7">July</option><option value="8">August</option><option value="9">September</option>
+        <option value="10">October</option><option value="11">November</option><option value="12">December</option>
+      </select>
+      <input type="number" id="historyYear" value="2025" style="max-width:100px;">
+      <button class="btn btn-primary btn-sm" id="viewHistoryBtn">View</button>
+    </div>
+    <div id="historySummary" class="summary-box mt-10"></div>
+    <table id="historyTable" class="mt-10">
+      <thead><tr><th>Date</th><th>Opening</th><th>Sales</th><th>Expenses</th><th>Adj.</th><th>Closing</th><th>Var.</th><th>Actions</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div id="dayDetail" class="hidden mt-10 card"></div>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal hidden" id="settingsModal">
+  <div class="modal-content">
+    <h3>Settings</h3>
+    <label>Currency Symbol</label>
+    <input type="text" id="currencyInput" value="$" style="max-width:80px;">
+    <label>Variance Threshold</label>
+    <input type="number" step="1" id="thresholdInput" value="500">
+    <button class="btn btn-primary mt-10" id="saveSettingsBtn">Save</button>
+    <button class="btn btn-sm mt-10" id="exportBtn">📤 Export Data</button>
+    <button class="btn btn-sm mt-10" id="importBtn">📥 Import Data</button>
+    <button class="btn btn-danger btn-sm mt-10" id="resetBtn">🗑 Reset All Data</button>
+    <button class="btn btn-sm mt-10" id="closeSettingsBtn">Close</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  // ---------- CONFIG ----------
+  const ADMIN_PASSWORD = '13557900';
+  let CURRENCY = '$';
+  let VARIANCE_THRESHOLD = 500;
+
+  const STORAGE_SALES = 'pharmacySales';
+  const STORAGE_PAYMENTS = 'pharmacyPayments';
+  const STORAGE_CLOSING = 'pharmacyClosingRecords';
+
+  // ---------- STATE ----------
+  let allSales = [];
+  let allPayments = [];
+  let closingRecords = [];
+
+  // ---------- HELPER: Format currency ----------
+  function fmt(num) {
+    return CURRENCY + ' ' + parseFloat(num || 0).toFixed(2);
+  }
+
+  // ---------- Admin password prompt ----------
+  function requireAdmin(callback) {
+    const password = prompt('Admin password required to modify locked data:');
+    if (password === ADMIN_PASSWORD) {
+      callback();
+    } else {
+      alert('Incorrect password. Action cancelled.');
+    }
+  }
+
+  // ---------- Load all data ----------
+  function loadAll() {
+    allSales = JSON.parse(localStorage.getItem(STORAGE_SALES) || '[]');
+    allPayments = JSON.parse(localStorage.getItem(STORAGE_PAYMENTS) || '[]');
+    closingRecords = JSON.parse(localStorage.getItem(STORAGE_CLOSING) || '[]');
+  }
+
+  function saveAll() {
+    localStorage.setItem(STORAGE_SALES, JSON.stringify(allSales));
+    localStorage.setItem(STORAGE_PAYMENTS, JSON.stringify(allPayments));
+    localStorage.setItem(STORAGE_CLOSING, JSON.stringify(closingRecords));
+  }
+
+  // ---------- Today's helpers ----------
+  function todayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+
+  function getSalesForDate(date) {
+    return allSales.filter(s => s.date === date);
+  }
+  function getPaymentsForDate(date) {
+    return allPayments.filter(p => p.date === date);
+  }
+
+  function totalSales(date) {
+    return getSalesForDate(date).reduce((sum, s) => sum + s.total, 0);
+  }
+  function totalPayments(date) {
+    return getPaymentsForDate(date).reduce((sum, p) => sum + p.amount, 0);
+  }
+
+  // ---------- Recalculate close summary ----------
+  function recalcCloseSummary() {
+    const t = todayStr();
+    document.getElementById('totalSalesAmount').textContent = fmt(totalSales(t)).split(' ')[1] || '0.00';
+    document.getElementById('totalPaymentsAmount').textContent = fmt(totalPayments(t)).split(' ')[1] || '0.00';
+    document.getElementById('salesCount').textContent = '(' + getSalesForDate(t).length + ')';
+    document.getElementById('paymentsCount').textContent = '(' + getPaymentsForDate(t).length + ')';
+    // Update close sales field
+    document.getElementById('closeSales').value = totalSales(t).toFixed(2);
+  }
+
+  // ---------- Render Sales Table ----------
+  function renderSales() {
+    const t = todayStr();
+    const sales = getSalesForDate(t);
+    const tbody = document.querySelector('#salesTable tbody');
+    tbody.innerHTML = '';
+    sales.forEach(s => {
+      const row = tbody.insertRow();
+      row.innerHTML = `<td>${s.time}</td><td>${fmt(s.total)}</td><td>${fmt(s.paid)}</td><td>${fmt(s.change)}</td>
+        <td><button class="btn btn-danger btn-sm delete-sale" data-id="${s.id}">✕</button></td>`;
+    });
+    recalcCloseSummary();
+  }
+
+  // ---------- Render Payments Table ----------
+  function renderPayments() {
+    const t = todayStr();
+    const payments = getPaymentsForDate(t);
+    const tbody = document.querySelector('#paymentsTable tbody');
+    tbody.innerHTML = '';
+    payments.forEach(p => {
+      const row = tbody.insertRow();
+      row.innerHTML = `<td>${p.time}</td><td>${p.company || '—'}</td><td>${fmt(p.amount)}</td>
+        <td><button class="btn btn-danger btn-sm delete-payment" data-id="${p.id}">✕</button></td>`;
+    });
+    recalcCloseSummary();
+  }
+
+  // ---------- Auto-fill opening cash from last closing ----------
+  function setOpeningCash() {
+    if (closingRecords.length === 0) {
+      document.getElementById('openingCash').value = '0.00';
+      return;
+    }
+    const sorted = [...closingRecords].sort((a,b) => b.date.localeCompare(a.date));
+    const last = sorted[0];
+    if (last.date === todayStr()) {
+      // If today already saved, look at the day before
+      if (sorted.length > 1) document.getElementById('openingCash').value = sorted[1].closingCash.toFixed(2);
+      else document.getElementById('openingCash').value = '0.00';
+    } else {
+      document.getElementById('openingCash').value = last.closingCash.toFixed(2);
+    }
+  }
+
+  // ---------- POS change calculation ----------
+  function updateChange() {
+    const total = parseFloat(document.getElementById('saleTotal').value) || 0;
+    const paid = parseFloat(document.getElementById('salePaid').value) || 0;
+    const change = paid - total;
+    document.getElementById('changeAmount').textContent = change >= 0 ? change.toFixed(2) : '0.00';
+  }
+
+  // ---------- Save Sale ----------
+  function saveSale() {
+    const total = parseFloat(document.getElementById('saleTotal').value);
+    const paid = parseFloat(document.getElementById('salePaid').value);
+    if (isNaN(total) || isNaN(paid)) return alert('Please fill both amounts.');
+    if (paid < total) return alert('Customer paid less than total!');
+    const change = paid - total;
+    const now = new Date();
+    const time = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+    const sale = {
+      id: Date.now(),
+      date: todayStr(),
+      time,
+      total,
+      paid,
+      change
+    };
+    allSales.push(sale);
+    saveAll();
+    document.getElementById('saleTotal').value = '';
+    document.getElementById('salePaid').value = '';
+    document.getElementById('changeAmount').textContent = '0.00';
+    renderSales();
+    showToast('Sale saved.');
+  }
+
+  // ---------- Save Payment ----------
+  function savePayment() {
+    const company = document.getElementById('companyName').value.trim();
+    const amount = parseFloat(document.getElementById('paymentAmount').value);
+    if (isNaN(amount) || amount <= 0) return alert('Enter a valid amount.');
+    const now = new Date();
+    const time = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+    const payment = {
+      id: Date.now(),
+      date: todayStr(),
+      time,
+      company: company || '—',
+      amount
+    };
+    allPayments.push(payment);
+    saveAll();
+    document.getElementById('paymentAmount').value = '';
+    document.getElementById('companyName').value = '';
+    renderPayments();
+    showToast('Payment saved.');
+  }
+
+  // ---------- Delete Sale/Payment with undo ----------
+  document.addEventListener('click', function(e) {
+    if (e.target.classList.contains('delete-sale')) {
+      const id = parseInt(e.target.dataset.id);
+      const idx = allSales.findIndex(s => s.id === id);
+      if (idx > -1) {
+        const removed = allSales.splice(idx, 1)[0];
+        saveAll();
+        renderSales();
+        showToast('Sale deleted.', () => { allSales.push(removed); saveAll(); renderSales(); });
+      }
+    }
+    if (e.target.classList.contains('delete-payment')) {
+      const id = parseInt(e.target.dataset.id);
+      const idx = allPayments.findIndex(p => p.id === id);
+      if (idx > -1) {
+        const removed = allPayments.splice(idx, 1)[0];
+        saveAll();
+        renderPayments();
+        showToast('Payment deleted.', () => { allPayments.push(removed); saveAll(); renderPayments(); });
+      }
+    }
+  });
+
+  let undoFn = null;
+  function showToast(msg, undo) {
+    const old = document.querySelector('.toast');
+    if (old) old.remove();
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.textContent = msg;
+    document.body.appendChild(t);
+    if (undo) {
+      undoFn = undo;
+      t.addEventListener('click', () => { undo(); t.remove(); });
+      setTimeout(() => { if (document.body.contains(t)) t.remove(); }, 5000);
+    } else {
+      setTimeout(() => t.remove(), 2000);
+    }
+  }
+
+  // ---------- Daily Close Calculation ----------
+  document.getElementById('calculateCloseBtn').addEventListener('click', function() {
+    const opening = parseFloat(document.getElementById('openingCash').value) || 0;
+    const sales = parseFloat(document.getElementById('closeSales').value) || 0;
+    const payments = totalPayments(todayStr());
+    const otherExp = parseFloat(document.getElementById('otherExpenses').value) || 0;
+    const added = parseFloat(document.getElementById('addedCash').value) || 0;
+    const actual = parseFloat(document.getElementById('actualCash').value) || 0;
+    const totalExp = payments + otherExp;
+
+    // Check if today already has adjustments
+    let adjSum = 0;
+    const existing = closingRecords.find(r => r.date === todayStr());
+    if (existing) adjSum = (existing.adjustments || []).reduce((s,a) => s + a.amount, 0);
+
+    const closing = opening + sales - totalExp + added + adjSum;
+    const variance = actual - closing;
+
+    document.getElementById('closingCashValue').textContent = fmt(closing);
+    document.getElementById('varianceValue').textContent = fmt(variance);
+    document.getElementById('grossProfitValue').textContent = fmt(sales - totalExp);
+
+    const badge = document.getElementById('varianceBadge');
+    badge.textContent = '';
+    badge.className = 'badge';
+    if (Math.abs(variance) === 0) {
+      badge.textContent = '✅ Exact';
+      badge.classList.add('badge-success');
+    } else if (Math.abs(variance) <= VARIANCE_THRESHOLD) {
+      badge.textContent = '⚠️ Small';
+      badge.classList.add('badge-warning');
+    } else {
+      badge.textContent = '❌ Large';
+      badge.classList.add('badge-danger');
+    }
+
+    document.getElementById('closeResult').classList.remove('hidden');
+    document.getElementById('saveCloseBtn').classList.remove('hidden');
+    document.getElementById('calculateCloseBtn').classList.add('hidden');
+  });
+
+  // ---------- Save Daily Close (no password needed for first save) ----------
+  document.getElementById('saveCloseBtn').addEventListener('click', function() {
+    if (closingRecords.some(r => r.date === todayStr())) {
+      if (!confirm('A record for today already exists. Overwrite? This will replace all data including adjustments.')) return;
+      closingRecords = closingRecords.filter(r => r.date !== todayStr());
+    }
+    const opening = parseFloat(document.getElementById('openingCash').value) || 0;
+    const sales = parseFloat(document.getElementById('closeSales').value) || 0;
+    const payments = totalPayments(todayStr());
+    const otherExp = parseFloat(document.getElementById('otherExpenses').value) || 0;
+    const added = parseFloat(document.getElementById('addedCash').value) || 0;
+    const actual = parseFloat(document.getElementById('actualCash').value) || 0;
+    const totalExp = payments + otherExp;
+    const closing = opening + sales - totalExp + added;
+
+    closingRecords.push({
+      date: todayStr(),
+      openingCash: opening,
+      sales,
+      paymentsToCompanies: payments,
+      otherExpenses: otherExp,
+      addedCash: added,
+      actualCash: actual,
+      adjustments: [],
+      closingCash: closing
+    });
+    saveAll();
+    // UI reset
+    document.getElementById('saveCloseBtn').classList.add('hidden');
+    document.getElementById('calculateCloseBtn').classList.remove('hidden');
+    document.getElementById('closeResult').classList.add('hidden');
+    document.getElementById('otherExpenses').value = '';
+    document.getElementById('addedCash').value = '';
+    document.getElementById('actualCash').value = '';
+    showToast('Day saved and locked. 🔒');
+  });
+
+  // ---------- History Viewer ----------
+  document.getElementById('viewHistoryBtn').addEventListener('click', function() {
+    const month = parseInt(document.getElementById('historyMonth').value);
+    const year = parseInt(document.getElementById('historyYear').value);
+    const filtered = closingRecords.filter(r => {
+      const [y, m] = r.date.split('-').map(Number);
+      return y === year && m === month;
+    }).sort((a,b) => a.date.localeCompare(b.date));
+
+    let totalSales = 0, totalPay = 0, totalOther = 0, totalAdded = 0, totalAdj = 0;
+    let sumClosing = 0, count = filtered.length;
+    filtered.forEach(r => {
+      totalSales += r.sales;
+      totalPay += r.paymentsToCompanies;
+      totalOther += r.otherExpenses;
+      totalAdded += r.addedCash;
+      const adjSum = (r.adjustments || []).reduce((s,a) => s + a.amount, 0);
+      totalAdj += adjSum;
+      sumClosing += r.closingCash + adjSum; // adjusted closing
+    });
+    const totalExp = totalPay + totalOther;
+    const net = totalSales - totalExp + totalAdded + totalAdj;
+    const profitLoss = net >= 0 ? 'Profit' : 'Loss';
+    const avgClosing = count ? sumClosing / count : 0;
+
+    document.getElementById('historySummary').innerHTML = `
+      <strong>${profitLoss}: ${fmt(Math.abs(net))}</strong> |
+      Sales: ${fmt(totalSales)} | Payments: ${fmt(totalPay)} | Other Exp: ${fmt(totalOther)} | 
+      Added: ${fmt(totalAdded)} | Adjustments: ${fmt(totalAdj)} | Days: ${count} | Avg Closing: ${fmt(avgClosing)}
+    `;
+    document.getElementById('monthlyProfit').textContent = `${profitLoss} ${fmt(Math.abs(net))}`;
+
+    const tbody = document.querySelector('#historyTable tbody');
+    tbody.innerHTML = '';
+    filtered.forEach(r => {
+      const adjSum = (r.adjustments || []).reduce((s,a) => s + a.amount, 0);
+      const finalClosing = r.closingCash + adjSum;
+      const variance = r.actualCash ? Math.abs(r.actualCash - finalClosing) : null;
+      let varSymbol = '';
+      if (variance !== null) {
+        varSymbol = variance === 0 ? '✓' : (variance <= VARIANCE_THRESHOLD ? '⚠️' : '❌');
+      }
+      const row = tbody.insertRow();
+      row.innerHTML = `<td>${r.date}</td><td>${fmt(r.openingCash)}</td><td>${fmt(r.sales)}</td>
+        <td>${fmt(r.paymentsToCompanies + r.otherExpenses)}</td><td>${fmt(adjSum)}</td>
+        <td>${fmt(finalClosing)}</td><td>${varSymbol}</td>
+        <td>
+          <button class="btn btn-sm adjustment-btn" data-date="${r.date}">+Adj</button>
+          <button class="btn btn-sm edit-day-btn" data-date="${r.date}">✎ Edit</button>
+          <button class="btn btn-danger btn-sm delete-day-btn" data-date="${r.date}">🗑</button>
+        </td>`;
+    });
+  });
+
+  // ---------- Edit a locked day (admin only) ----------
+  function enableEditMode(date) {
+    const record = closingRecords.find(r => r.date === date);
+    if (!record) return;
+    // Build a simple form in the dayDetail area
+    const detailDiv = document.getElementById('dayDetail');
+    detailDiv.classList.remove('hidden');
+    let adjHtml = '<h4>Adjustments</h4><ul>';
+    (record.adjustments || []).forEach((adj, idx) => {
+      adjHtml += `<li>${adj.amount >= 0 ? '+' : ''}${adj.amount.toFixed(2)} - ${adj.note || ''} 
+        <button class="btn btn-sm btn-danger delete-adj-btn" data-date="${date}" data-idx="${idx}">🗑</button></li>`;
+    });
+    adjHtml += '</ul>';
+    detailDiv.innerHTML = `
+      <h4>Edit Record for ${date}</h4>
+      <div class="input-group">
+        <label>Opening Cash</label><input type="number" step="0.01" id="editOpening" value="${record.openingCash.toFixed(2)}">
+        <label>Sales</label><input type="number" step="0.01" id="editSales" value="${record.sales.toFixed(2)}">
+        <label>Payments to Companies</label><input type="number" step="0.01" id="editPayments" value="${record.paymentsToCompanies.toFixed(2)}">
+        <label>Other Expenses</label><input type="number" step="0.01" id="editOtherExp" value="${record.otherExpenses.toFixed(2)}">
+        <label>Added from Bank</label><input type="number" step="0.01" id="editAdded" value="${record.addedCash.toFixed(2)}">
+        <label>Actual Cash Counted</label><input type="number" step="0.01" id="editActual" value="${record.actualCash.toFixed(2)}">
+      </div>
+      <button class="btn btn-primary mt-10" id="saveEditBtn">Save Changes</button>
+      <button class="btn btn-sm mt-10" id="cancelEditBtn">Cancel</button>
+      ${adjHtml}
+      <p class="mt-10"><em>Adjustments can also be added below (admin password required).</em></p>
+    `;
+    document.getElementById('saveEditBtn').addEventListener('click', () => {
+      const newOpening = parseFloat(document.getElementById('editOpening').value);
+      const newSales = parseFloat(document.getElementById('editSales').value);
+      const newPayments = parseFloat(document.getElementById('editPayments').value);
+      const newOther = parseFloat(document.getElementById('editOtherExp').value);
+      const newAdded = parseFloat(document.getElementById('editAdded').value);
+      const newActual = parseFloat(document.getElementById('editActual').value);
+      if (isNaN(newOpening) || isNaN(newSales) || isNaN(newPayments) || isNaN(newOther) || isNaN(newAdded) || isNaN(newActual)) {
+        return alert('All fields must be valid numbers.');
+      }
+      const totalExp = newPayments + newOther;
+      const adjSum = (record.adjustments || []).reduce((s,a) => s + a.amount, 0);
+      const newClosing = newOpening + newSales - totalExp + newAdded + adjSum;
+      record.openingCash = newOpening;
+      record.sales = newSales;
+      record.paymentsToCompanies = newPayments;
+      record.otherExpenses = newOther;
+      record.addedCash = newAdded;
+      record.actualCash = newActual;
+      record.closingCash = newClosing;
+      saveAll();
+      showToast('Record updated.');
+      document.getElementById('dayDetail').classList.add('hidden');
+      document.getElementById('viewHistoryBtn').click(); // refresh
+    });
+    document.getElementById('cancelEditBtn').addEventListener('click', () => {
+      document.getElementById('dayDetail').classList.add('hidden');
+    });
+    // Also listen for adjustment deletions inside the detail view
+    detailDiv.addEventListener('click', function(e) {
+      if (e.target.classList.contains('delete-adj-btn')) {
+        const idx = parseInt(e.target.dataset.idx);
+        const record = closingRecords.find(r => r.date === e.target.dataset.date);
+        if (record && record.adjustments && idx >= 0) {
+          record.adjustments.splice(idx, 1);
+          record.closingCash = record.openingCash + record.sales - record.paymentsToCompanies - record.otherExpenses + record.addedCash + record.adjustments.reduce((s,a)=>s+a.amount,0);
+          saveAll();
+          // Refresh the detail panel
+          enableEditMode(e.target.dataset.date);
+          document.getElementById('viewHistoryBtn').click();
+        }
+      }
+    });
+  }
+
+  // ---------- Event delegation for archive actions ----------
+  document.addEventListener('click', function(e) {
+    // Adjustment button: require admin
+    if (e.target.classList.contains('adjustment-btn')) {
+      const date = e.target.dataset.date;
+      requireAdmin(() => {
+        const record = closingRecords.find(r => r.date === date);
+        if (!record) return;
+        const amount = prompt('Enter adjustment amount (positive to add, negative to subtract):');
+        if (amount === null) return;
+        const amt = parseFloat(amount);
+        if (isNaN(amt)) return;
+        const note = prompt('Short note (optional):') || '';
+        record.adjustments.push({ amount: amt, note, timestamp: new Date().toISOString() });
+        record.closingCash = record.openingCash + record.sales - record.paymentsToCompanies - record.otherExpenses + record.addedCash + record.adjustments.reduce((s,a)=>s+a.amount,0);
+        saveAll();
+        showToast('Adjustment added.');
+        document.getElementById('viewHistoryBtn').click();
+      });
+    }
+    // Edit day button: require admin, then open edit mode
+    if (e.target.classList.contains('edit-day-btn')) {
+      const date = e.target.dataset.date;
+      requireAdmin(() => {
+        enableEditMode(date);
+      });
+    }
+    // Delete day button: require admin
+    if (e.target.classList.contains('delete-day-btn')) {
+      const date = e.target.dataset.date;
+      requireAdmin(() => {
+        if (confirm(`Delete all data for ${date}? This cannot be undone.`)) {
+          const idx = closingRecords.findIndex(r => r.date === date);
+          if (idx > -1) closingRecords.splice(idx, 1);
+          saveAll();
+          showToast('Day deleted.');
+          document.getElementById('viewHistoryBtn').click();
+        }
+      });
+    }
+  });
+
+  // ---------- Settings & Export/Import ----------
+  document.getElementById('settingsOpen').addEventListener('click', () => document.getElementById('settingsModal').classList.remove('hidden'));
+  document.getElementById('closeSettingsBtn').addEventListener('click', () => document.getElementById('settingsModal').classList.add('hidden'));
+  document.getElementById('saveSettingsBtn').addEventListener('click', function() {
+    CURRENCY = document.getElementById('currencyInput').value || '$';
+    VARIANCE_THRESHOLD = parseInt(document.getElementById('thresholdInput').value) || 500;
+    recalcCloseSummary();
+    showToast('Settings saved.');
+  });
+  document.getElementById('exportBtn').addEventListener('click', () => {
+    const data = { sales: allSales, payments: allPayments, closingRecords };
+    const blob = new Blob([JSON.stringify(data)], {type: 'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'pharmacy_backup.json'; a.click();
+  });
+  document.getElementById('importBtn').addEventListener('click', () => {
+    const input = document.createElement('input'); input.type = 'file'; input.accept = '.json';
+    input.onchange = e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (confirm('Import will replace current data. Continue?')) {
+            allSales = data.sales || [];
+            allPayments = data.payments || [];
+            closingRecords = data.closingRecords || [];
+            saveAll();
+            renderSales(); renderPayments(); recalcCloseSummary(); setOpeningCash();
+            showToast('Data imported.');
+          }
+        } catch(ex) { alert('Invalid file.'); }
+      };
+      reader.readAsText(file);
+    };
+    input.click();
+  });
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    requireAdmin(() => {
+      if (confirm('Type DELETE to confirm erasing ALL data.')) {
+        allSales = []; allPayments = []; closingRecords = [];
+        saveAll();
+        renderSales(); renderPayments(); recalcCloseSummary(); setOpeningCash();
+        showToast('All data reset.');
+      }
+    });
+  });
+
+  // ---------- Collapsible sections ----------
+  document.querySelectorAll('.collapsible-header').forEach(header => {
+    header.addEventListener('click', function() {
+      const target = document.getElementById(this.dataset.target);
+      target.classList.toggle('hidden');
+    });
+  });
+
+  // ---------- Event Listeners ----------
+  document.getElementById('saleTotal').addEventListener('input', updateChange);
+  document.getElementById('salePaid').addEventListener('input', updateChange);
+  document.getElementById('saveSaleBtn').addEventListener('click', saveSale);
+  document.getElementById('newSaleBtn').addEventListener('click', () => {
+    document.getElementById('saleTotal').value = '';
+    document.getElementById('salePaid').value = '';
+    document.getElementById('changeAmount').textContent = '0.00';
+  });
+  document.getElementById('savePaymentBtn').addEventListener('click', savePayment);
+  // manual closing edit triggers hiding
+  document.getElementById('otherExpenses').addEventListener('input', resetCloseView);
+  document.getElementById('addedCash').addEventListener('input', resetCloseView);
+  document.getElementById('actualCash').addEventListener('input', resetCloseView);
+  function resetCloseView() {
+    document.getElementById('closeResult').classList.add('hidden');
+    document.getElementById('saveCloseBtn').classList.add('hidden');
+    document.getElementById('calculateCloseBtn').classList.remove('hidden');
+  }
+
+  // ---------- Init ----------
+  loadAll();
+  renderSales();
+  renderPayments();
+  setOpeningCash();
+  const now = new Date();
+  document.getElementById('historyMonth').value = now.getMonth() + 1;
+  document.getElementById('historyYear').value = now.getFullYear();
+  document.getElementById('viewHistoryBtn').click();
+})();
+</script>
+
+</body>
+</html>
